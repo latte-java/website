@@ -11,12 +11,7 @@ echo "Installing latte..."
 # The GitHub API also has it, but it allows an unauthenticated caller only 60 requests an hour per IP address and
 # answers 403 after that, which fails installs from CI runners and other shared addresses.
 echo "Fetching latest version..."
-LATEST_LOCATION=$(curl -fsSI "${RELEASES_LATEST_URL}" | tr -d '\r' | awk 'tolower($1) == "location:" { print $2 }' || true)
-LATEST_TAG=""
-if [[ "${LATEST_LOCATION}" == */releases/tag/* ]]; then
-  LATEST_TAG="${LATEST_LOCATION##*/releases/tag/}"
-fi
-
+LATEST_TAG=$(curl -fsSI "${RELEASES_LATEST_URL}" | sed -n 's|^[Ll]ocation:.*/releases/tag/\([^[:space:]]*\).*|\1|p' || true)
 if [[ -z "${LATEST_TAG}" ]]; then
   echo "Error: Failed to determine latest version" >&2
   exit 1
