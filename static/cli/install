@@ -3,13 +3,20 @@ set -euo pipefail
 
 LATTE_DIR="${HOME}/.local/share/latte"
 BIN_DIR="${HOME}/.local/bin"
-GITHUB_API_URL="https://api.github.com/repos/latte-java/cli/releases/latest"
+RELEASES_LATEST_URL="https://github.com/latte-java/cli/releases/latest"
 
 echo "Installing latte..."
 
-# Determine the latest version
+# Determine the latest version. The releases page redirects to the latest tag, so read the tag from the Location header.
+# The GitHub API also has it, but it allows an unauthenticated caller only 60 requests an hour per IP address and
+# answers 403 after that, which fails installs from CI runners and other shared addresses.
 echo "Fetching latest version..."
-LATEST_TAG=$(curl -fsSL "${GITHUB_API_URL}" | grep '"tag_name"' | sed 's/.*"tag_name": *"\([^"]*\)".*/\1/')
+LATEST_LOCATION=$(curl -fsSI "${RELEASES_LATEST_URL}" | tr -d '\r' | awk 'tolower($1) == "location:" { print $2 }' || true)
+LATEST_TAG=""
+if [[ "${LATEST_LOCATION}" == */releases/tag/* ]]; then
+  LATEST_TAG="${LATEST_LOCATION##*/releases/tag/}"
+fi
+
 if [[ -z "${LATEST_TAG}" ]]; then
   echo "Error: Failed to determine latest version" >&2
   exit 1
