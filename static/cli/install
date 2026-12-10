@@ -3,13 +3,21 @@ set -euo pipefail
 
 LATTE_DIR="${HOME}/.local/share/latte"
 BIN_DIR="${HOME}/.local/bin"
-GITHUB_API_URL="https://api.github.com/repos/latte-java/cli/releases/latest"
+RELEASES_LATEST_URL="https://github.com/latte-java/cli/releases/latest"
 
 echo "Installing latte..."
 
-# Determine the latest version
+# Determine the latest version. The releases page redirects to the latest tag, and curl reports where that redirect
+# points, so the tag is read from it with no tool other than curl. The GitHub API also has the tag, but it allows an
+# unauthenticated caller only 60 requests an hour per IP address and answers 403 after that, which fails installs from
+# CI runners and other shared addresses.
 echo "Fetching latest version..."
-LATEST_TAG=$(curl -fsSL "${GITHUB_API_URL}" | grep '"tag_name"' | sed 's/.*"tag_name": *"\([^"]*\)".*/\1/')
+LATEST_URL=$(curl -fsSI -o /dev/null -w '%{redirect_url}' "${RELEASES_LATEST_URL}" || true)
+LATEST_TAG=""
+if [[ "${LATEST_URL}" == */releases/tag/* ]]; then
+  LATEST_TAG="${LATEST_URL##*/releases/tag/}"
+fi
+
 if [[ -z "${LATEST_TAG}" ]]; then
   echo "Error: Failed to determine latest version" >&2
   exit 1
@@ -45,7 +53,7 @@ chmod +x "${LATTE_DIR}/bin/latte"
 ln -sf "${LATTE_DIR}/bin/latte" "${BIN_DIR}/latte"
 
 # Verify ~/.local/bin is in PATH
-if ! echo "${PATH}" | tr ':' '\n' | grep -qx "${BIN_DIR}"; then
+if [[ ":${PATH}:" != *":${BIN_DIR}:"* ]]; then
   echo ""
   echo "WARNING: ${BIN_DIR} is not in your PATH."
   echo "Add the following to your shell profile:"
